@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlagGate — Policy-Gated AI Feature Flag Co-Pilot</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto p-6">
+    <div class="flex flex-wrap items-center justify-between border-b border-slate-800 pb-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-indigo-400">🛡️ FlagGate</h1>
+        <p class="text-sm text-slate-400">Policy-Gated AI Experimentation Co-Pilot for Flagsmith</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="triggerRollback('new_checkout_ui')" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-4 py-2 rounded-lg shadow">
+          🚨 EMERGENCY ROLLBACK (Prod)
+        </button>
+        <button onclick="loadStatus()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg">
+          ↻ Refresh Live State
+        </button>
+      </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
+      <label class="block text-xs uppercase tracking-wider text-slate-400 mb-2">Natural Language Feature Flag Command</label>
+      <div class="flex gap-3">
+        <input id="promptInput" type="text" placeholder="e.g., Roll out new_checkout_ui to 50% of Production users"
+          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-indigo-500" />
+        <button onclick="proposeAction()" class="bg-indigo-600 hover:bg-indigo-500 font-semibold px-6 py-3 rounded-lg text-sm">
+          Analyze & Propose
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3 text-xs">
+        <span class="text-slate-500">Quick tests:</span>
+        <button onclick="setPrompt('Enable new_checkout_ui in Development')" class="text-indigo-400 hover:underline">Safe Dev Enable</button>
+        <span class="text-slate-700">•</span>
+        <button onclick="setPrompt('Roll out new_checkout_ui to 50% of Production users')" class="text-amber-400 hover:underline">High-Risk 50% Prod Rollout</button>
+      </div>
+    </div>
+
+    <div id="approvalCard" class="hidden bg-amber-950/40 border-2 border-amber-500/70 rounded-xl p-5 mb-6">
+      <div class="flex items-center justify-between mb-3">
+        <span id="riskBadge" class="bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full">CRITICAL RISK</span>
+        <span id="proposalIdLabel" class="text-xs text-slate-400 font-mono"></span>
+      </div>
+      <h2 class="text-lg font-bold text-amber-300 mb-2">⚠️ Human Approval Required Before Flagsmith Execution</h2>
+      <ul id="riskReasons" class="list-disc list-inside text-sm text-slate-200 space-y-1 mb-4"></ul>
+      <div id="diffBox" class="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-300 mb-4"></div>
+      <div class="flex flex-wrap gap-3">
+        <button onclick="decide('approve')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+          ✅ Approve & Execute
+        </button>
+        <button id="canaryBtn" onclick="decide('downgrade_canary')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+          🐤 Downgrade to 10% Canary
+        </button>
+        <button onclick="decide('reject')" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+          ✖ Reject
+        </button>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Live Flagsmith Environment State</h3>
+        <div id="flagsContainer" class="space-y-3 text-sm text-slate-300">Loading live flags...</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Immutable Policy Audit Log</h3>
+        <div id="auditContainer" class="space-y-2 text-xs font-mono text-slate-400 max-h-72 overflow-y-auto">No actions recorded yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentProposalId = null;
+
+    function setPrompt(text) {
+      document.getElementById("promptInput").value = text;
+    }
+
+    async function loadStatus() {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+      const flagsDiv = document.getElementById("flagsContainer");
+      flagsDiv.innerHTML = data.flags.map(f => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
+          <div class="font-mono font-bold text-indigo-300 mb-2">${f.feature}</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            ${Object.entries(f.environments).map(([env, st]) => `
+              <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded">
+                <span>${env}</span>
+                <span class="font-bold ${st.enabled ? 'text-emerald-400' : 'text-slate-500'}">
+                  ${st.enabled ? 'ON (' + (st.value || 'enabled') + ')' : 'OFF'}
+                </span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      const auditDiv = document.getElementById("auditContainer");
+      if (data.audit_log.length) {
+        auditDiv.innerHTML = data.audit_log.map(a => `
+          <div class="bg-slate-950 border border-slate-800/80 rounded p-2">
+            <span class="text-indigo-400 font-bold">[${a.event}]</span>
+            <span class="text-slate-500">${a.timestamp.split('T')[1].slice(0,8)} UTC</span>
+            <div class="text-slate-300 mt-1">${JSON.stringify(a.result || a.intent || a.prompt)}</div>
+          </div>
+        `).join("");
+      }
+    }
+
+    async function proposeAction() {
+      const prompt = document.getElementById("promptInput").value.trim();
+      if (!prompt) return;
+      const res = await fetch("/api/propose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      const data = await res.json();
+      if (data.status === "approval_required") {
+        const p = data.proposal;
+        currentProposalId = p.proposal_id;
+        document.getElementById("approvalCard").classList.remove("hidden");
+        document.getElementById("riskBadge").textContent = `${p.risk.risk_level} RISK (Score: ${p.risk.risk_score}/100)`;
+        document.getElementById("proposalIdLabel").textContent = `Proposal #${p.proposal_id}`;
+        document.getElementById("riskReasons").innerHTML = p.risk.reasons.map(r => `<li>${r}</li>`).join("");
+        document.getElementById("diffBox").textContent = JSON.stringify({ before: p.before_state, proposed_after: p.after_state }, null, 2);
+        document.getElementById("canaryBtn").style.display = p.risk.can_downgrade_canary ? "inline-block" : "none";
+      } else {
+        document.getElementById("approvalCard").classList.add("hidden");
+        alert("Low-risk action auto-executed!");
+      }
+      loadStatus();
+    }
+
+    async function decide(decision) {
+      if (!currentProposalId) return;
+      await fetch(`/api/decide/${currentProposalId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision })
+      });
+      document.getElementById("approvalCard").classList.add("hidden");
+      currentProposalId = null;
+      loadStatus();
+    }
+
+    async function triggerRollback(featureName) {
+      await fetch(`/api/rollback/${featureName}?environment=Production`, { method: "POST" });
+      document.getElementById("approvalCard").classList.add("hidden");
+      loadStatus();
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>
