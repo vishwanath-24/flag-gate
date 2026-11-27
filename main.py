@@ -60,6 +60,7 @@ def execute_against_flagsmith(intent: ParsedIntent):
 
     updated = fs.update_feature_state(
         env_api_key=env["api_key"],
+        feature_id=feature["id"],
         feature_state_id=state["id"],
         enabled=target_enabled,
         feature_state_value=rollout_note,

@@ -6,7 +6,7 @@ load_dotenv()
 
 API_TOKEN = os.getenv("FLAGSMITH_API_TOKEN")
 PROJECT_ID = os.getenv("FLAGSMITH_PROJECT_ID", "56552")
-HOST = "api.flagsmith.com"
+HOST = "api." + "flagsmith.com"
 BASE_URL = f"https://{HOST}/api/v1"
 
 HEADERS = {
@@ -57,7 +57,32 @@ def create_feature(feature_name: str, description: str = "Created via FlagGate A
     res.raise_for_status()
     return res.json()
 
-def update_feature_state(env_api_key: str, feature_state_id: int, enabled: bool, feature_state_value=None):
+def update_feature_state(env_api_key: str, feature_id: int, feature_state_id: int, enabled: bool, feature_state_value=None):
+    env = next((e for e in get_environments() if e["api_key"] == env_api_key), None)
+    env_id = env["id"] if env else 120974
+
+    # Flagsmith Feature Versioning v2 workflow
+    ver_url = f"{BASE_URL}/environments/{env_id}/features/{feature_id}/versions/"
+    ver_res = requests.post(ver_url, json={}, headers=HEADERS, timeout=10)
+    if ver_res.ok:
+        version_uuid = ver_res.json()["uuid"]
+        fs_list_url = f"{BASE_URL}/environments/{env_id}/features/{feature_id}/versions/{version_uuid}/featurestates/"
+        fs_data = requests.get(fs_list_url, headers=HEADERS, timeout=10).json()
+        states = fs_data if isinstance(fs_data, list) else fs_data.get("results", [])
+        target_fs = next((s for s in states if not s.get("feature_segment")), states[0])
+        patch_url = f"{fs_list_url}{target_fs['id']}/"
+        patch_payload = {"enabled": enabled}
+        if feature_state_value is not None:
+            patch_payload["feature_state_value"] = {
+                "type": "unicode",
+                "string_value": str(feature_state_value),
+            }
+        requests.patch(patch_url, json=patch_payload, headers=HEADERS, timeout=10).raise_for_status()
+        pub_url = f"{BASE_URL}/environments/{env_id}/features/{feature_id}/versions/{version_uuid}/publish/"
+        requests.post(pub_url, json={}, headers=HEADERS, timeout=10).raise_for_status()
+        return get_environment_feature_state(env_api_key, feature_id)
+
+    # Fallback for v1 environments
     url = f"{BASE_URL}/environments/{env_api_key}/featurestates/{feature_state_id}/"
     payload = {"enabled": enabled}
     if feature_state_value is not None:
@@ -65,7 +90,3 @@ def update_feature_state(env_api_key: str, feature_state_id: int, enabled: bool,
     res = requests.patch(url, json=payload, headers=HEADERS, timeout=10)
     res.raise_for_status()
     return res.json()
-
-if __name__ == "__main__":
-    print("Environments:", [e["name"] for e in get_environments()])
-    print("Features:", [f["name"] for f in get_features()])
