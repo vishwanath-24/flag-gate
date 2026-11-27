@@ -4,94 +4,121 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FlagGate — Policy-Gated AI Feature Flag Co-Pilot</title>
-  <script src="https://tailwindcss.com"></script>
+  <style>
+    :root { --bg: #090d16; --panel: #111827; --card: #0f172a; --border: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --indigo: #6366f1; --emerald: #10b981; --amber: #f59e0b; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: radial-gradient(circle at top, #131c31 0%, var(--bg) 60%); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; padding: 24px; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px; }
+    .brand h1 { font-size: 26px; font-weight: 800; color: #818cf8; }
+    .brand p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    button { border: none; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; color: #fff; }
+    .btn-danger { background: #dc2626; box-shadow: 0 0 15px rgba(220,38,38,0.35); }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .btn-primary { background: var(--indigo); }
+    .btn-success { background: #059669; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 22px; }
+    .label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin-bottom: 10px; }
+    .input-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    input[type="text"] { flex: 1; min-width: 260px; background: var(--card); border: 1px solid #334155; color: #fff; padding: 12px 16px; border-radius: 8px; font-size: 14px; }
+    .presets { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted); }
+    .preset-btn { background: rgba(99,102,241,0.12); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.3); padding: 5px 10px; border-radius: 6px; font-size: 12px; }
+    .preset-btn.warn { background: rgba(245,158,11,0.12); color: #fcd34d; border-color: rgba(245,158,11,0.3); }
+    .approval-card { background: linear-gradient(145deg, rgba(120,53,15,0.35), rgba(15,23,42,0.95)); border: 2px solid var(--amber); border-radius: 14px; padding: 22px; margin-bottom: 22px; }
+    .hidden { display: none; }
+    .approval-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .badge-crit { background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; padding: 4px 12px; border-radius: 999px; }
+    .approval-card h2 { font-size: 18px; color: #fde68a; margin-bottom: 10px; }
+    .reasons { margin-left: 20px; font-size: 13px; color: #e2e8f0; line-height: 1.6; margin-bottom: 14px; }
+    .diff-box { background: #050811; border: 1px solid #1e293b; border-radius: 8px; padding: 14px; font-family: monospace; font-size: 12px; color: #93c5fd; margin-bottom: 16px; white-space: pre-wrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .flag-item { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .flag-name { font-family: monospace; font-size: 14px; font-weight: 700; color: #a5b4fc; margin-bottom: 10px; }
+    .env-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .env-pill { display: flex; justify-content: space-between; align-items: center; background: #090d16; border: 1px solid #1e293b; padding: 8px 10px; border-radius: 6px; font-size: 12px; }
+    .status-on { color: var(--emerald); font-weight: 700; }
+    .status-off { color: #64748b; font-weight: 700; }
+    .audit-list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .audit-item { background: #050811; border: 1px solid #1e293b; border-radius: 8px; padding: 10px; font-family: monospace; font-size: 11px; color: #cbd5e1; }
+    .audit-tag { color: #818cf8; font-weight: 700; }
+    .policy-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 22px; }
+    .policy-chip { background: rgba(15,23,42,0.85); border: 1px solid #1e293b; border-radius: 10px; padding: 10px 14px; font-size: 12px; }
+    .policy-chip strong { display: block; color: #38bdf8; margin-bottom: 2px; }
+  </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-5xl mx-auto p-6">
-    <div class="flex flex-wrap items-center justify-between border-b border-slate-800 pb-4 mb-6">
-      <div>
-        <h1 class="text-2xl font-bold text-indigo-400">🛡️ FlagGate</h1>
-        <p class="text-sm text-slate-400">Policy-Gated AI Experimentation Co-Pilot for Flagsmith</p>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <h1>🛡️ FlagGate</h1>
+        <p>Policy-Gated AI Experimentation & Feature Flag Co-Pilot for Flagsmith</p>
       </div>
-      <div class="flex gap-2">
-        <button onclick="triggerRollback('new_checkout_ui')" class="bg-red-600 hover:bg-red-500 text-white text-xs font-bold px-4 py-2 rounded-lg shadow">
-          🚨 EMERGENCY ROLLBACK (Prod)
-        </button>
-        <button onclick="loadStatus()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg">
-          ↻ Refresh Live State
-        </button>
+      <div class="btn-group">
+        <button class="btn-danger" onclick="triggerRollback('new_checkout_ui')">🚨 EMERGENCY ROLLBACK (Prod)</button>
+        <button class="btn-secondary" onclick="loadStatus()">↻ Refresh Live State</button>
       </div>
     </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 mb-6">
-      <label class="block text-xs uppercase tracking-wider text-slate-400 mb-2">Natural Language Feature Flag Command</label>
-      <div class="flex gap-3">
-        <input id="promptInput" type="text" placeholder="e.g., Roll out new_checkout_ui to 50% of Production users"
-          class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-indigo-500" />
-        <button onclick="proposeAction()" class="bg-indigo-600 hover:bg-indigo-500 font-semibold px-6 py-3 rounded-lg text-sm">
-          Analyze & Propose
-        </button>
+    <div class="policy-bar">
+      <div class="policy-chip"><strong>🔒 Policy 01: Prod Gate</strong>All Production mutations require human sign-off.</div>
+      <div class="policy-chip"><strong>📊 Policy 02: Blast Radius</strong>Traffic &gt;20% triggers High Risk + Canary option.</div>
+      <div class="policy-chip"><strong>⚡ Policy 03: Flagsmith v2</strong>Atomic draft, patch &amp; publish version control.</div>
+      <div class="policy-chip"><strong>🛑 Policy 04: Kill-Switch</strong>Sub-2s deterministic Production rollback.</div>
+    </div>
+    <div class="panel">
+      <span class="label">Natural Language Feature Flag Command</span>
+      <div class="input-row">
+        <input id="promptInput" type="text" placeholder="e.g., Roll out new_checkout_ui to 50% of Production users" />
+        <button class="btn-primary" onclick="proposeAction()">Analyze &amp; Propose</button>
       </div>
-      <div class="flex flex-wrap gap-2 mt-3 text-xs">
-        <span class="text-slate-500">Quick tests:</span>
-        <button onclick="setPrompt('Enable new_checkout_ui in Development')" class="text-indigo-400 hover:underline">Safe Dev Enable</button>
-        <span class="text-slate-700">•</span>
-        <button onclick="setPrompt('Roll out new_checkout_ui to 50% of Production users')" class="text-amber-400 hover:underline">High-Risk 50% Prod Rollout</button>
+      <div class="presets">
+        <span>Quick scenarios:</span>
+        <button class="preset-btn" onclick="setPrompt('Enable new_checkout_ui in Development')">Safe Dev Enable</button>
+        <button class="preset-btn warn" onclick="setPrompt('Roll out new_checkout_ui to 50% of Production users')">High-Risk 50% Prod Rollout</button>
+        <button class="preset-btn warn" onclick="setPrompt('Disable new_checkout_ui in Production')">Prod Disable Check</button>
       </div>
     </div>
-
-    <div id="approvalCard" class="hidden bg-amber-950/40 border-2 border-amber-500/70 rounded-xl p-5 mb-6">
-      <div class="flex items-center justify-between mb-3">
-        <span id="riskBadge" class="bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full">CRITICAL RISK</span>
-        <span id="proposalIdLabel" class="text-xs text-slate-400 font-mono"></span>
+    <div id="approvalCard" class="approval-card hidden">
+      <div class="approval-top">
+        <span id="riskBadge" class="badge-crit">CRITICAL RISK</span>
+        <span id="proposalIdLabel" style="font-family:monospace; font-size:12px; color:#94a3b8;"></span>
       </div>
-      <h2 class="text-lg font-bold text-amber-300 mb-2">⚠️ Human Approval Required Before Flagsmith Execution</h2>
-      <ul id="riskReasons" class="list-disc list-inside text-sm text-slate-200 space-y-1 mb-4"></ul>
-      <div id="diffBox" class="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-300 mb-4"></div>
-      <div class="flex flex-wrap gap-3">
-        <button onclick="decide('approve')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
-          ✅ Approve & Execute
-        </button>
-        <button id="canaryBtn" onclick="decide('downgrade_canary')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
-          🐤 Downgrade to 10% Canary
-        </button>
-        <button onclick="decide('reject')" class="bg-slate-700 hover:bg-slate-600 text-white font-semibold px-4 py-2 rounded-lg text-sm">
-          ✖ Reject
-        </button>
+      <h2>⚠️ Human Approval Required Before Flagsmith Execution</h2>
+      <ul id="riskReasons" class="reasons"></ul>
+      <div id="diffBox" class="diff-box"></div>
+      <div class="btn-group">
+        <button class="btn-success" onclick="decide('approve')">✅ Approve &amp; Execute</button>
+        <button id="canaryBtn" class="btn-primary" onclick="decide('downgrade_canary')">🐤 Downgrade to 10% Canary</button>
+        <button class="btn-secondary" onclick="decide('reject')">✖ Reject</button>
       </div>
     </div>
-
-    <div class="grid md:grid-cols-2 gap-6">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Live Flagsmith Environment State</h3>
-        <div id="flagsContainer" class="space-y-3 text-sm text-slate-300">Loading live flags...</div>
+    <div class="grid">
+      <div class="panel">
+        <span class="label">Live Flagsmith Environment State (Project #56552)</span>
+        <div id="flagsContainer">Loading live flags...</div>
       </div>
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Immutable Policy Audit Log</h3>
-        <div id="auditContainer" class="space-y-2 text-xs font-mono text-slate-400 max-h-72 overflow-y-auto">No actions recorded yet.</div>
+      <div class="panel">
+        <span class="label">Immutable Policy Audit Log</span>
+        <div id="auditContainer" class="audit-list">
+          <div class="audit-item">Ready — awaiting feature flag proposal...</div>
+        </div>
       </div>
     </div>
   </div>
-
   <script>
     let currentProposalId = null;
-
-    function setPrompt(text) {
-      document.getElementById("promptInput").value = text;
-    }
-
+    function setPrompt(text) { document.getElementById("promptInput").value = text; }
     async function loadStatus() {
       const res = await fetch("/api/status");
       const data = await res.json();
-      const flagsDiv = document.getElementById("flagsContainer");
-      flagsDiv.innerHTML = data.flags.map(f => `
-        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3">
-          <div class="font-mono font-bold text-indigo-300 mb-2">${f.feature}</div>
-          <div class="grid grid-cols-2 gap-2 text-xs">
+      document.getElementById("flagsContainer").innerHTML = data.flags.map(f => `
+        <div class="flag-item">
+          <div class="flag-name">${f.feature}</div>
+          <div class="env-grid">
             ${Object.entries(f.environments).map(([env, st]) => `
-              <div class="flex items-center justify-between bg-slate-900 px-2.5 py-1.5 rounded">
+              <div class="env-pill">
                 <span>${env}</span>
-                <span class="font-bold ${st.enabled ? 'text-emerald-400' : 'text-slate-500'}">
+                <span class="${st.enabled ? 'status-on' : 'status-off'}">
                   ${st.enabled ? 'ON (' + (st.value || 'enabled') + ')' : 'OFF'}
                 </span>
               </div>
@@ -99,26 +126,21 @@
           </div>
         </div>
       `).join("");
-
-      const auditDiv = document.getElementById("auditContainer");
-      if (data.audit_log.length) {
-        auditDiv.innerHTML = data.audit_log.map(a => `
-          <div class="bg-slate-950 border border-slate-800/80 rounded p-2">
-            <span class="text-indigo-400 font-bold">[${a.event}]</span>
-            <span class="text-slate-500">${a.timestamp.split('T')[1].slice(0,8)} UTC</span>
-            <div class="text-slate-300 mt-1">${JSON.stringify(a.result || a.intent || a.prompt)}</div>
+      if (data.audit_log && data.audit_log.length) {
+        document.getElementById("auditContainer").innerHTML = data.audit_log.map(a => `
+          <div class="audit-item">
+            <span class="audit-tag">[${a.event}]</span>
+            <span style="color:#64748b;">${a.timestamp.split('T')[1].slice(0,8)} UTC</span>
+            <div style="margin-top:4px; word-break:break-word;">${JSON.stringify(a.result || a.intent || a.prompt)}</div>
           </div>
         `).join("");
       }
     }
-
     async function proposeAction() {
       const prompt = document.getElementById("promptInput").value.trim();
       if (!prompt) return;
       const res = await fetch("/api/propose", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt })
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt })
       });
       const data = await res.json();
       if (data.status === "approval_required") {
@@ -132,29 +154,24 @@
         document.getElementById("canaryBtn").style.display = p.risk.can_downgrade_canary ? "inline-block" : "none";
       } else {
         document.getElementById("approvalCard").classList.add("hidden");
-        alert("Low-risk action auto-executed!");
       }
       loadStatus();
     }
-
     async function decide(decision) {
       if (!currentProposalId) return;
       await fetch(`/api/decide/${currentProposalId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision })
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision })
       });
       document.getElementById("approvalCard").classList.add("hidden");
       currentProposalId = null;
       loadStatus();
     }
-
     async function triggerRollback(featureName) {
       await fetch(`/api/rollback/${featureName}?environment=Production`, { method: "POST" });
       document.getElementById("approvalCard").classList.add("hidden");
+      currentProposalId = null;
       loadStatus();
     }
-
     loadStatus();
   </script>
 </body>
