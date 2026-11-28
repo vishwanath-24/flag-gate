@@ -6,11 +6,12 @@ from pydantic import BaseModel
 from typing import Optional, List
 
 class ParsedIntent(BaseModel):
-    action: str                  # "enable", "disable", "rollout", "create"
+    action: str                  # "enable", "disable", "rollout", "promote_winner", "create"
     feature_name: str
     environment: str             # "Production" or "Development"
     traffic_percentage: int      # 0 to 100
-    parser_mode: str = "deterministic"
+    parser_mode: str = "deterministic-rule-engine"
+    cli_equivalent: str = ""
     raw_prompt: str
 
 class RiskAssessment(BaseModel):
@@ -20,49 +21,27 @@ class RiskAssessment(BaseModel):
     reasons: List[str]
     can_downgrade_canary: bool
 
-def try_llm_parse(prompt: str, available_features: List[str]) -> Optional[ParsedIntent]:
-    gemini_key = os.getenv("GEMINI_API_KEY")
-    if not gemini_key:
-        return None
-
-    system_prompt = (
-        f"Extract feature flag intent from the user prompt. Known flags: {available_features}. "
-        "Return ONLY valid JSON with keys: action ('enable'|'disable'|'rollout'|'create'), "
-        "feature_name (snake_case string), environment ('Production'|'Development'), traffic_percentage (int 0-100)."
-    )
-    url = f"https://googleapis.com{gemini_key}"
-    payload = {
-        "contents": [{"parts": [{"text": f"{system_prompt}\nUser prompt: {prompt}"}]}],
-        "generationConfig": {"responseMimeType": "application/json"},
-    }
-    try:
-        res = requests.post(url, json=payload, timeout=8)
-        res.raise_for_status()
-        raw_text = res.json()["candidates"]["content"]["parts"]["text"]
-        data = json.loads(raw_text)
-        return ParsedIntent(
-            action=data.get("action", "enable"),
-            feature_name=data.get("feature_name", "new_checkout_ui"),
-            environment=data.get("environment", "Development"),
-            traffic_percentage=min(100, max(0, int(data.get("traffic_percentage", 100)))),
-            parser_mode="gemini-2.0-flash",
-            raw_prompt=prompt,
-        )
-    except Exception:
-        return None
+def build_cli_preview(action: str, feature_name: str, environment: str, traffic: int) -> str:
+    env_slug = "production" if environment == "Production" else "development"
+    if action == "disable":
+        return f"flagsmith feature disable {feature_name} --env {env_slug} --publish-v2"
+    if action == "promote_winner":
+        return f"flagsmith experiment promote-winner {feature_name} --env {env_slug} --traffic 100% --publish-v2"
+    if action == "rollout":
+        return f"flagsmith feature rollout {feature_name} --env {env_slug} --traffic {traffic}% --publish-v2"
+    return f"flagsmith feature enable {feature_name} --env {env_slug} --publish-v2"
 
 def parse_natural_language(prompt: str, available_features: List[str]) -> ParsedIntent:
-    llm_result = try_llm_parse(prompt, available_features)
-    if llm_result:
-        return llm_result
-
     text = prompt.lower()
-    environment = "Production" if any(w in text for w in ["prod", "production", "live"]) else "Development"
+    environment = "Production" if any(w in text for w in ["prod", "production", "live", "winner", "winning"]) else "Development"
 
     pct_match = re.search(r"(\d{1,3})\s*%", text)
     if any(w in text for w in ["disable", "turn off", "kill", "rollback", "stop"]):
         action = "disable"
         traffic = 0
+    elif any(w in text for w in ["winner", "winning", "promote", "graduate"]):
+        action = "promote_winner"
+        traffic = 100
     elif any(w in text for w in ["create", "new flag", "add flag"]):
         action = "create"
         traffic = 0
@@ -84,17 +63,19 @@ def parse_natural_language(prompt: str, available_features: List[str]) -> Parsed
         stopwords = {
             "turn", "enable", "disable", "flag", "feature", "production", "prod",
             "development", "dev", "rollout", "users", "create", "new", "for", "the",
-            "with", "safely", "test", "canary", "into", "set", "up"
+            "with", "safely", "test", "canary", "winner", "winning", "promote", "after", "human", "approval"
         }
         candidates = [w for w in snake_matches if w not in stopwords]
-        matched_feature = candidates if candidates else "new_checkout_ui"
+        matched_feature = candidates[0] if candidates else "new_checkout_ui"
 
+    cli_cmd = build_cli_preview(action, matched_feature, environment, traffic)
     return ParsedIntent(
         action=action,
         feature_name=matched_feature,
         environment=environment,
         traffic_percentage=traffic,
         parser_mode="deterministic-rule-engine",
+        cli_equivalent=cli_cmd,
         raw_prompt=prompt,
     )
 
@@ -104,39 +85,34 @@ def evaluate_risk(intent: ParsedIntent, feature_exists: bool, currently_enabled:
 
     if intent.environment == "Production":
         score += 45
-        reasons.append("Target environment is live PRODUCTION.")
+        reasons.append("Policy 01 (Prod Gate): Target environment is live PRODUCTION.")
     else:
-        reasons.append("Target environment is non-production (Development).")
+        reasons.append("Safe Zone: Target environment is non-production (Development).")
 
-    if intent.action in ["enable", "rollout"] and intent.traffic_percentage > 20:
+    if intent.action == "promote_winner":
         score += 30
-        reasons.append(f"High blast radius: {intent.traffic_percentage}% traffic exposure exceeds 20% canary threshold.")
+        reasons.append("Experiment Graduation: Promoting winning A/B variant to 100% Production traffic requires sign-off.")
+    elif intent.action in ["enable", "rollout"] and intent.traffic_percentage > 20:
+        score += 30
+        reasons.append(f"Policy 02 (Blast Radius): {intent.traffic_percentage}% exposure exceeds 20% canary threshold.")
 
     if intent.action in ["enable", "rollout"] and currently_enabled:
         score += 15
-        reasons.append(f"State conflict warning: '{intent.feature_name}' is ALREADY active in {intent.environment} (overwriting live state).")
+        reasons.append(f"Policy 03 (State Conflict): '{intent.feature_name}' is already active in {intent.environment}.")
 
     if intent.action == "disable" and intent.environment == "Production" and currently_enabled:
         score += 20
-        reasons.append("Disabling an actively enabled Production feature may disrupt active user sessions.")
+        reasons.append("Live Impact: Disabling an active Production flag affects live user sessions.")
 
     if not feature_exists and intent.action != "create":
         score += 25
-        reasons.append(f"Feature '{intent.feature_name}' does not exist yet in Flagsmith (will auto-create before toggling).")
+        reasons.append(f"Auto-Provisioning: '{intent.feature_name}' will be created before toggling.")
 
-    if score >= 75:
-        level = "CRITICAL"
-    elif score >= 50:
-        level = "HIGH"
-    elif score >= 30:
-        level = "MEDIUM"
-    else:
-        level = "LOW"
-
+    level = "CRITICAL" if score >= 75 else "HIGH" if score >= 50 else "MEDIUM" if score >= 30 else "LOW"
     requires_approval = intent.environment == "Production" or score >= 50
     can_downgrade = (
         intent.environment == "Production"
-        and intent.action in ["enable", "rollout"]
+        and intent.action in ["enable", "rollout", "promote_winner"]
         and intent.traffic_percentage > 10
     )
 

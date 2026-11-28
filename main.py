@@ -55,8 +55,8 @@ def execute_against_flagsmith(intent: ParsedIntent):
     if intent.action == "create":
         return {"status": "created", "feature": feature["name"], "environment": env["name"], "enabled": state["enabled"]}
 
-    target_enabled = intent.action in ["enable", "rollout"]
-    rollout_note = f"canary_{intent.traffic_percentage}pct" if target_enabled else "disabled_by_flaggate"
+    target_enabled = intent.action in ["enable", "rollout", "promote_winner"]
+    rollout_note = f"winner_100pct" if intent.action == "promote_winner" else f"canary_{intent.traffic_percentage}pct" if target_enabled else "disabled_by_flaggate"
 
     updated = fs.update_feature_state(
         env_api_key=env["api_key"],
@@ -119,7 +119,7 @@ def propose_change(req: PromptRequest):
             "environment": intent.environment,
         },
         "after_state": {
-            "enabled": intent.action in ["enable", "rollout"],
+            "enabled": intent.action in ["enable", "rollout", "promote_winner"],
             "traffic_percentage": intent.traffic_percentage,
             "environment": intent.environment,
         },
