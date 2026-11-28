@@ -1,6 +1,6 @@
 # 🛡️ FlagGate — Policy-Gated AI Feature Flag Co-Pilot for Flagsmith
 
-![FlagGate Policy Engine CI](https://://github.com) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Flagsmith v2](https://img.shields.io/badge/Flagsmith-Versioning%20v2-6366F1) ![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Tests: pytest passing](https://img.shields.io/badge/Tests-pytest%20passing-22C55E?logo=pytest&logoColor=white) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Flagsmith v2](https://img.shields.io/badge/Flagsmith-Versioning%20v2-6366F1) ![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 
 [![FlagGate Policy Engine CI](https://github.com)](https://github.com)
