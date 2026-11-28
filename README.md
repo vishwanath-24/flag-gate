@@ -1,5 +1,13 @@
 # 🛡️ FlagGate — Policy-Gated AI Feature Flag Co-Pilot for Flagsmith
 
+[![FlagGate Policy Engine CI](https://github.com)](https://github.com)
+![Python 3.11+](https://shields.io)
+![FastAPI](https://shields.io)
+![Flagsmith v2](https://shields.io)
+![MCP Ready](https://shields.io)
+![License: MIT](https://shields.io)
+
+
 **Toggle Wars Hackathon Submission — Track 02: AI Agents & Feature Flags**
 
 FlagGate is a **Human-in-the-Loop (HITL) AI Experimentation & Feature Flag Co-Pilot** built directly on Flagsmith's Admin REST API (with full **Flagsmith Feature Versioning v2** support). Instead of giving autonomous AI agents unchecked "god-mode" write access to live Production flags, FlagGate compiles natural-language commands into validated Flagsmith payloads, runs a deterministic **Pre-Flight Blast-Radius & Risk Firewall**, and enforces human approval—or one-click **Canary Auto-Downgrade**—before mutating live state.
@@ -75,3 +83,31 @@ Natural Language Prompt
    python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
    ```
 4. Open `http://localhost:8000` in your browser.
+
+---
+
+## 🤖 MCP Server Integration (Claude Code, Cursor & Kiro)
+
+FlagGate includes a built-in **Model Context Protocol (MCP)** stdio server (`mcp_server.py`) so AI coding agents can propose Flagsmith changes without bypassing human approval:
+
+```json
+{
+  "mcpServers": {
+    "flaggate": {
+      "command": "python",
+      "args": ["mcp_server.py"]
+    }
+  }
+}
+```
+
+## 📂 Repository Structure
+
+| File | Description |
+| :--- | :--- |
+| `main.py` | FastAPI backend, approval state machine, live Flagsmith status & rollback endpoints |
+| `risk_engine.py` | Natural-language intent compiler, CLI command preview & 0–100 blast-radius firewall |
+| `flagsmith_client.py` | Flagsmith Admin REST API & Feature Versioning v2 (`draft → patch → publish`) client |
+| `mcp_server.py` | Model Context Protocol (MCP) stdio tool wrapper for AI coding agents |
+| `static/index.html` | Self-contained dark-mode security console & live end-user storefront simulator |
+| `test_flag_gate.py` | Automated `pytest` suite validating all 4 safety policies |
