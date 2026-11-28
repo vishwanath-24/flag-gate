@@ -1,11 +1,9 @@
 # 🛡️ FlagGate — Policy-Gated AI Feature Flag Co-Pilot for Flagsmith
 
+![FlagGate Policy Engine CI](https://://github.com) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Flagsmith v2](https://img.shields.io/badge/Flagsmith-Versioning%20v2-6366F1) ![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
+
 [![FlagGate Policy Engine CI](https://github.com)](https://github.com)
-![Python 3.11+](https://shields.io)
-![FastAPI](https://shields.io)
-![Flagsmith v2](https://shields.io)
-![MCP Ready](https://shields.io)
-![License: MIT](https://shields.io)
 
 
 **Toggle Wars Hackathon Submission — Track 02: AI Agents & Feature Flags**
