@@ -2,6 +2,8 @@
 
 ![Tests: pytest passing](https://img.shields.io/badge/Tests-pytest%20passing-22C55E?logo=pytest&logoColor=white) ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![Flagsmith v2](https://img.shields.io/badge/Flagsmith-Versioning%20v2-6366F1) ![MCP Ready](https://img.shields.io/badge/MCP-Stdio%20Server-10B981) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
+## 🎥 Watch the 2.5-Minute Live Demo
+▶️ **[Watch FlagGate Live Demo on YouTube (2:33)](https://youtube.com/shorts/d6hVbGW-edU?si=WSsKRgmR6R1dKZqw)** — *Shows Safe Dev Auto-Execution, 85/100 Critical Risk Production Block, 10% Canary Auto-Downgrade, Live Storefront Switching, and Sub-2s Emergency Rollback against Flagsmith Production.*
 
 
 **Toggle Wars Hackathon Submission — Track 02: AI Agents & Feature Flags**
